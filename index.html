@@ -234,8 +234,8 @@ function status(){const tot=IND.length,ids=IND.map(i=>i.id);const live=ids.filte
  else if(fail.length===0){st.className='status';st.textContent=`세계은행 API에서 방금 불러온 최신 값 · ${Y0}–${Y0+N-1}년 · 지표 ${live}/${tot}개 불러옴`}
  else{st.className='status bad';st.textContent=`지표 ${live}/${tot}개를 새로 불러왔고 ${fail.length}개는 실패했습니다`+(cached?` (그중 ${cached}개는 이전에 저장해 둔 값 표시)`:'')+(STATE.gdppc==='fail'?' · 1인당 GDP는 내장 데이터 사용':'')+why;const b=document.createElement('button');b.type='button';b.textContent='다시 시도';b.style.cssText='margin-left:8px;min-height:30px;padding:2px 10px;font-size:12px';b.onclick=retryFailed;st.appendChild(b)}}
 async function retryFailed(){const f=IND.filter(i=>STATE[i.id]==='fail');f.forEach(i=>STATE[i.id]='wait');status();cards();await pool(f,4,fetchInd)}
-async function one(code,c){let lastErr;for(let a=0;a<4;a++){const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),45000);
- try{const r=await fetch(`https://api.worldbank.org/v2/country/${c}/indicator/${code}?format=json&per_page=100`,{signal:ctl.signal});if(!r.ok)throw new Error('HTTP '+r.status);
+async function one(code,c){let lastErr;for(let a=0;a<5;a++){const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),45000);
+ try{const q=['per_page=100','per_page=60&date=1976:2100','per_page=100&date=1960:2100','per_page=70&date=1976:2100','per_page=100'][a];const r=await fetch(`https://api.worldbank.org/v2/country/${c}/indicator/${code}?format=json&${q}`,{signal:ctl.signal});if(!r.ok)throw new Error('HTTP '+r.status);
   const j=await r.json();if(!Array.isArray(j)||!j[1]){const msg=j&&j[0]&&j[0].message&&j[0].message[0]&&j[0].message[0].value;if(msg)throw new Error(msg);return {}}
   const o={};j[1].forEach(x=>{if(x.value!=null)o[+x.date]=x.value});return o}
  catch(e){lastErr=(e&&e.name==='AbortError')?'응답 시간 초과(45초) — 세계은행 서버가 이 지표를 처음 처리하느라 늦는 중일 수 있습니다':String((e&&e.message)||e)}finally{clearTimeout(to)}
