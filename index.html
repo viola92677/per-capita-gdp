@@ -3,72 +3,118 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>한국 vs 일본 1인당 GDP, 50년의 변화</title>
-<meta name="claude:search" content="세계은행 API에서 최신 값을 불러와 한국과 일본의 1인당 명목 GDP(미 달러)를 1976년부터 2025년까지 재생 버튼으로 움직여 보는 애니메이션 라인 차트. 연도 슬라이더, 재생 속도, 주요 사건 설명, 두 나라의 격차 수치를 보여 준다. 깔끔한 두 색 선 그래프, 라이트·다크 모드 지원.">
+<title>한국 vs 일본 비교 대시보드 · 지난 50년</title>
+<meta name="claude:search" content="세계은행 API에서 최신 값을 불러와 한국과 일본을 지난 50년간 비교하는 대시보드. 1인당 GDP, 구매력 기준 GDP, 성장률, 인구, 고령화, 출산율, 기대수명, 물가, 실업률, 수출 비중을 카드와 애니메이션 라인 차트로 보여 준다. 라이트·다크 모드 지원.">
 <style>
-:root{--bg:#fafaf8;--fg:#1d1d1b;--mute:#6b6b66;--grid:#e4e3dd;--kr:#2563eb;--jp:#dc2f3a;--card:#fff}
-@media(prefers-color-scheme:dark){:root{--bg:#161615;--fg:#eeeeea;--mute:#9a9a94;--grid:#2e2e2b;--kr:#6ea0ff;--jp:#ff6b73;--card:#1f1f1d}}
+:root{--bg:#fafaf8;--fg:#1d1d1b;--mute:#6b6b66;--grid:#e4e3dd;--kr:#2563eb;--jp:#dc2f3a;--card:#fff;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#161615;--fg:#eeeeea;--mute:#9a9a94;--grid:#2e2e2b;--kr:#6ea0ff;--jp:#ff6b73;--card:#1f1f1d;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#161615;--fg:#eeeeea;--mute:#9a9a94;--grid:#2e2e2b;--kr:#6ea0ff;--jp:#ff6b73;--card:#1f1f1d;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;-webkit-text-size-adjust:100%}
-.wrap{max-width:720px;margin:0 auto;padding:20px 16px 32px}
+.wrap{max-width:980px;margin:0 auto;padding:20px 16px 40px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <div class="wrap">
 <style>
-h1{font-size:22px;line-height:1.3;margin:0 0 4px}
-.sub{color:var(--mute);font-size:13px;margin:0 0 16px}
-.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:6px}
-.stat{background:var(--card);border:1px solid var(--grid);border-radius:12px;padding:10px 12px}
-.stat .n{font-size:12px;color:var(--mute);display:flex;align-items:center;gap:6px}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+h1{font-size:24px;line-height:1.3;margin:0 0 4px}
+h2{font-size:17px;margin:0}
+.sub{color:var(--mute);font-size:13px;margin:0}
+button{font:inherit;border:1px solid var(--grid);background:var(--card);color:var(--fg);border-radius:10px;padding:8px 14px;font-size:14px;cursor:pointer;min-height:40px}
+#theme{border-radius:18px;padding:6px 12px;font-size:13px;min-height:36px;white-space:nowrap}
+.status{font-size:12px;color:var(--mute);margin:10px 0 14px;padding:8px 12px;border:1px dashed var(--grid);border-radius:10px}
+.status.bad{color:#b45309;border-color:#b45309}
+.panel{background:var(--card);border:1px solid var(--grid);border-radius:16px;padding:14px 14px 12px}
+.sel{margin-top:10px}
+</style>
+<header>
+  <div><h1>한국 vs 일본 비교 대시보드</h1><p class="sub" id="sub">지난 50년 · 출처: 세계은행</p></div>
+  <button id="theme" type="button" aria-label="화면 모드 바꾸기">🌙 다크</button>
+</header>
+<div class="status" id="status">세계은행 데이터를 불러오는 중…</div>
+
+<style>
+.ptitle p{margin:4px 0 0;font-size:13px;color:var(--mute);line-height:1.5}
+.read{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:12px 0 4px;align-items:stretch}
+.rb{border:1px solid var(--grid);border-radius:12px;padding:8px 10px}
+.rb .n{font-size:12px;color:var(--mute);display:flex;align-items:center;gap:6px}
+.rb .v{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:2px;word-break:keep-all}
 .dot{width:10px;height:10px;border-radius:50%;display:inline-block}
-.stat .v{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:2px}
-.year{font-size:44px;font-weight:800;font-variant-numeric:tabular-nums;text-align:right;line-height:1;margin:8px 4px 0;color:var(--mute);opacity:.55}
-</style>
-<h1>한국 vs 일본, 1인당 GDP 50년</h1>
-<p class="sub" id="sub">1976–2025 · 명목 GDP 기준, 미 달러 · 출처: 세계은행</p>
-<div class="stats">
-  <div class="stat"><div class="n"><span class="dot" style="background:var(--kr)"></span>한국</div><div class="v" id="vk">–</div></div>
-  <div class="stat"><div class="n"><span class="dot" style="background:var(--jp)"></span>일본</div><div class="v" id="vj">–</div></div>
-</div>
-<div class="year" id="yr">1996</div>
-
-<style>
-svg{width:100%;height:auto;display:block;touch-action:none}
-svg text{font-family:inherit;fill:var(--mute);font-size:11px}
-.ax{stroke:var(--grid);stroke-width:1}
-.ln{fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
-.note{background:var(--card);border:1px solid var(--grid);border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.5;min-height:64px;margin-top:8px}
-.note b{display:block;font-size:12px;color:var(--mute);font-weight:600;margin-bottom:2px}
-.ratio{font-size:13px;color:var(--mute);margin:8px 2px 0}
+.rb.y{display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:800;color:var(--mute);opacity:.7;font-variant-numeric:tabular-nums}
+@media(max-width:520px){.read{grid-template-columns:1fr 1fr}.rb.y{grid-column:1/-1;justify-content:flex-end;font-size:30px;padding:0 6px;border:0}.rb .v{font-size:17px}}
+#chartbox{width:100%;margin-top:6px}
+#chart{display:block;width:100%;touch-action:pan-y;cursor:crosshair}
+#chart text{fill:var(--mute);font-size:11px;font-family:inherit}
+.ratio{font-size:13px;color:var(--mute);margin:4px 2px 0}
 .ratio strong{color:var(--fg);font-variant-numeric:tabular-nums}
+.ctl{display:flex;align-items:center;gap:10px;margin-top:10px}
+.ctl button.p{background:var(--fg);color:var(--bg);border-color:var(--fg);font-weight:700;min-width:92px;min-height:44px}
+input[type=range]{flex:1;min-width:0;accent-color:var(--fg);height:44px}
+.spd{display:flex;gap:6px;margin-top:4px;align-items:center;font-size:13px;color:var(--mute);flex-wrap:wrap}
+.spd button{padding:5px 12px;min-height:34px;font-size:13px}
+.spd button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.hint{font-size:12px;color:var(--mute);margin-left:auto}
+.empty{padding:40px 8px;text-align:center;color:var(--mute);font-size:14px}
 </style>
-<svg id="chart" viewBox="0 0 360 260" role="img" aria-label="한국과 일본의 1인당 GDP 추이 라인 차트"></svg>
-<div class="ratio">한국 / 일본 비율 <strong id="rt">–</strong></div>
-<div class="note" id="note"></div>
+<section class="panel" id="main">
+  <div class="ptitle"><h2 id="mt">1인당 GDP</h2><p id="md"></p></div>
+  <div class="read">
+    <div class="rb"><div class="n"><span class="dot" style="background:var(--kr)"></span>한국</div><div class="v" id="vk">–</div></div>
+    <div class="rb"><div class="n"><span class="dot" style="background:var(--jp)"></span>일본</div><div class="v" id="vj">–</div></div>
+    <div class="rb y" id="yr">–</div>
+  </div>
+  <div id="chartbox"><svg id="chart" role="img" aria-label="한국과 일본 비교 라인 차트"></svg></div>
+  <div class="ratio" id="rt"></div>
+  <div class="ctl"><button class="p" id="play" type="button">▶ 재생</button><input type="range" id="sl" min="0" max="49" step="0.01" value="49" aria-label="연도"></div>
+  <div class="spd"><span>속도</span><button data-s="0.6" type="button">느리게</button><button data-s="1" class="on" type="button">보통</button><button data-s="2" type="button">빠르게</button><span class="hint">차트를 눌러 연도 이동</span></div>
+</section>
 
 <style>
-.ctl{display:flex;align-items:center;gap:10px;margin-top:14px}
-button{font:inherit;border:1px solid var(--grid);background:var(--card);color:var(--fg);border-radius:10px;padding:10px 14px;font-size:15px;cursor:pointer;min-width:44px;min-height:44px}
-button.p{background:var(--fg);color:var(--bg);border-color:var(--fg);font-weight:700;min-width:84px}
-input[type=range]{flex:1;min-width:0;accent-color:var(--fg);height:44px}
-.spd{display:flex;gap:6px;margin-top:8px;align-items:center;font-size:13px;color:var(--mute)}
-.spd button{padding:6px 12px;min-height:36px;font-size:13px}
-.spd button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
-.src{font-size:11px;color:var(--mute);margin-top:16px;line-height:1.5}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+@media(max-width:720px){.two{grid-template-columns:1fr}}
+.two h3{font-size:14px;margin:0 0 8px}
+.two ul{margin:0;padding-left:18px;font-size:14px;line-height:1.65}
+.two li{margin-bottom:4px}
+.evt b{display:block;font-size:12px;color:var(--mute);font-weight:600;margin-bottom:2px}
+.evt p{margin:0;font-size:14px;line-height:1.6}
+.kc{color:var(--kr);font-weight:700}.jc{color:var(--jp);font-weight:700}
 </style>
-<div class="ctl">
-  <button class="p" id="play" aria-label="재생">▶ 재생</button>
-  <input type="range" id="sl" min="0" max="49" step="0.01" value="0" aria-label="연도">
-</div>
-<div class="spd"><span>속도</span><button data-s="0.6">느리게</button><button data-s="1" class="on">보통</button><button data-s="2">빠르게</button></div>
-<p class="src">데이터: <span id="srcname">불러오는 중…</span><br>자료: 세계은행 WDI(NY.GDP.PCAP.CD), FRED 경유. 최신 개정치 기준이라 과거 발표치와 조금 다를 수 있음. 환율 영향이 큰 명목 달러 기준이므로 실제 생활수준 차이와는 다를 수 있다.</p>
+<section class="two" id="two">
+  <div class="panel"><h3>자동 요약</h3><ul id="ins"></ul></div>
+  <div class="panel evt" id="evtp"><h3>이 시기에는</h3><div id="evt"></div></div>
+</section>
+
+<style>
+.sec{display:flex;align-items:baseline;justify-content:space-between;margin:26px 2px 10px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.card{text-align:left;width:100%;background:var(--card);border:1px solid var(--grid);border-radius:16px;padding:12px 14px;display:block;min-height:0;cursor:pointer}
+.card.on{border-color:var(--fg);box-shadow:0 0 0 1px var(--fg) inset}
+.card .t{font-size:13px;color:var(--mute);display:flex;justify-content:space-between;gap:6px}
+.card .vals{display:flex;gap:16px;margin:6px 0 4px;flex-wrap:wrap}
+.card .vv{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
+.card svg{width:100%;height:46px;display:block}
+.card .na{font-size:13px;color:var(--mute);padding:10px 0}
+.src{font-size:11px;color:var(--mute);margin-top:22px;line-height:1.6}
+</style>
+<div class="sec"><h2>지표 한눈에 보기</h2><span class="sub">카드를 누르면 위 차트가 바뀝니다</span></div>
+<div class="cards" id="cards"></div>
+<p class="src">자료: 세계은행 World Development Indicators(api.worldbank.org). 최근 값은 지표마다 발표 시기가 달라 연도가 다를 수 있습니다. 명목 달러 기준 지표는 환율의 영향을 크게 받고, 구매력평가(PPP) 지표는 물가 차이를 보정한 값입니다. 요약 문장은 불러온 데이터로 자동 계산한 것입니다. 연도별 해설(1인당 GDP)은 작성자가 덧붙인 설명입니다.</p>
 </div>
 
 <script>
+(function(){const r=document.documentElement,b=document.getElementById('theme');
+const sys=()=>matchMedia('(prefers-color-scheme: dark)').matches;
+let m=null;try{m=localStorage.getItem('theme')}catch(e){}
+if(m==='dark'||m==='light')r.dataset.theme=m;
+const cur=()=>r.dataset.theme||(sys()?'dark':'light');
+const lab=()=>{b.textContent=cur()==='dark'?'☀️ 라이트':'🌙 다크'};
+b.onclick=()=>{const n=cur()==='dark'?'light':'dark';r.dataset.theme=n;try{localStorage.setItem('theme',n)}catch(e){}lab();if(window.__redraw)window.__redraw()};
+lab();})();
+</script>
+<script>
 const Y00=1976,KR0=[847.21,1072.85,1428.89,1813.91,1745.58,1918.42,2032.26,2245.56,2468.69,2542.88,2910.83,3657.72,4888.69,5989.21,6812.90,7872.65,8387.16,9179.97,10733.99,13001.72,13864.94,12821.69,8583.44,11062.50,12710.30,11981.48,13642.94,15211.55,17121.63,20167.05,22609.71,25078.49,22252.31,19937.30,24071.26,26175.24,26600.55,28449.36,30667.09,30171.79,30832.06,33296.98,35363.95,33826.94,33645.77,37518.46,34822.40,35674.10,36238.64,36226.97],JP0=[5422.26,6609.09,9201.92,9497.01,9872.35,10805.99,9985.92,10876.33,11443.46,12058.15,17819.34,21586.93,26036.86,25798.01,26344.73,30048.14,32666.50,37110.61,40774.45,44947.48,39929.72,36331.03,32835.12,37028.72,39752.94,34910.17,33315.92,35808.68,38677.57,38158.68,36354.43,36129.95,40294.21,41678.18,45378.14,49122.08,49626.68,41369.19,39172.85,35664.64,40214.97,39679.86,40645.48,41424.87,41098.97,41580.74,35548.26,35215.00,33797.10,35951.04];
-function start(KR,JP,Y0){const N=KR.length;
 const EV={1976:["1976 · 50년 전 출발점","한국 약 847달러, 일본 약 5,422달러. 한국은 일본의 약 16% 수준이었습니다."],
 1980:["1980 · 한국 첫 뒷걸음","2차 오일쇼크 여파로 한국 1인당 GDP가 약 4% 감소합니다."],
 1986:["1986 · 엔고 폭발","플라자 합의 이후 엔화가 급등하며 일본 달러 환산 GDP가 한 해 약 48% 뛰어오릅니다."],
@@ -88,53 +134,112 @@ const EV={1976:["1976 · 50년 전 출발점","한국 약 847달러, 일본 약 
 2022:["2022 · 엔화 급락","미국 금리 인상으로 엔화가 급락해 일본이 약 3만 5천 달러로 내려옵니다. 격차가 거의 사라집니다."],
 2023:["2023 · 한국, 일본 추월","달러 기준 1인당 GDP에서 한국이 일본을 앞서기 시작합니다."],
 2025:["2025 · 한국이 근소하게 앞섬","한국 약 3만 6,227달러, 일본 약 3만 5,951달러. 한국이 근소하게 앞서 있습니다."]};
-const W=360,H=260,L=38,R=12,T=12,B=26,YM=55000;
-const svg=document.getElementById('chart'),NS='http://www.w3.org/2000/svg';
-const X=t=>L+(W-L-R)*t/(N-1), Yp=v=>T+(H-T-B)*(1-v/YM);
-function el(n,a,p){const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);(p||svg).appendChild(e);return e}
-for(let v=0;v<=50000;v+=10000){el('line',{x1:L,x2:W-R,y1:Yp(v),y2:Yp(v),class:'ax'});const t=el('text',{x:L-5,y:Yp(v)+4,'text-anchor':'end'});t.textContent=v/1000+'k'}
-for(let i=0;i<N;i+=10){const t=el('text',{x:X(i),y:H-8,'text-anchor':'middle'});t.textContent=Y0+i}
-const t29=el('text',{x:X(N-1),y:H-8,'text-anchor':'end'});t29.textContent=Y0+N-1;
-const gap=el('line',{stroke:'var(--mute)','stroke-width':1.5,'stroke-dasharray':'3 3',opacity:.6});
-const pk=el('path',{class:'ln',stroke:'var(--kr)'}),pj=el('path',{class:'ln',stroke:'var(--jp)'});
-const ck=el('circle',{r:5,fill:'var(--kr)',stroke:'var(--bg)','stroke-width':2}),cj=el('circle',{r:5,fill:'var(--jp)',stroke:'var(--bg)','stroke-width':2});
-function val(a,t){const i=Math.min(Math.floor(t),N-2),f=t-i;return a[i]+(a[i+1]-a[i])*f}
-function path(a,t){let d='M'+X(0)+' '+Yp(a[0]);const i=Math.floor(t);for(let k=1;k<=i;k++)d+=' L'+X(k)+' '+Yp(a[k]);if(t>i&&i<N-1)d+=' L'+X(t)+' '+Yp(val(a,t));return d}
-const $=id=>document.getElementById(id),fmt=v=>'$'+Math.round(v).toLocaleString('en-US');
-let t=0,playing=false,speed=1,last=0,shown=-1;
-function render(){
-  const k=val(KR,t),j=val(JP,t);
-  pk.setAttribute('d',path(KR,t));pj.setAttribute('d',path(JP,t));
-  ck.setAttribute('cx',X(t));ck.setAttribute('cy',Yp(k));cj.setAttribute('cx',X(t));cj.setAttribute('cy',Yp(j));
-  gap.setAttribute('x1',X(t));gap.setAttribute('x2',X(t));gap.setAttribute('y1',Yp(k));gap.setAttribute('y2',Yp(j));
-  $('vk').textContent=fmt(k);$('vj').textContent=fmt(j);
-  const yi=Math.min(Math.round(t),N-1);$('yr').textContent=Y0+yi;
-  $('rt').textContent=Math.round(k/j*100)+'%';
-  $('sl').value=t;
-  if(yi!==shown){shown=yi;let y=Y0+yi,e=EV[y];if(!e&&y>2025)e=[y+" · 최신 데이터","한국 "+fmt(KR[yi])+", 일본 "+fmt(JP[yi])+"입니다."];if(!e&&yi===0)e=[y+" · 시작","한국 "+fmt(KR[0])+", 일본 "+fmt(JP[0])+"에서 출발합니다."];if(!e){for(let q=y;q>=Y0;q--)if(EV[q]){e=null;break}}
-    if(e)$('note').innerHTML='<b>'+e[0]+'</b>'+e[1];
-    else if(!$('note').innerHTML)$('note').innerHTML=''}
+const usd=v=>'$'+Math.round(v).toLocaleString('en-US');
+const pct=v=>v.toFixed(1)+'%';
+const IND=[
+{id:'gdppc',code:'NY.GDP.PCAP.CD',name:'1인당 GDP',type:'level',zero:true,f:usd,ax:v=>'$'+v/1000+'k',desc:'국내총생산을 인구로 나눈 값. 명목 미 달러 기준이라 환율 변동의 영향이 큽니다.'},
+{id:'ppp',code:'NY.GDP.PCAP.PP.CD',name:'1인당 GDP (구매력평가)',type:'level',zero:true,f:usd,ax:v=>'$'+v/1000+'k',desc:'물가 수준 차이를 보정한 1인당 GDP(국제달러). 실제 생활 수준을 비교할 때 자주 씁니다.'},
+{id:'gdp',code:'NY.GDP.MKTP.CD',name:'GDP 총액',type:'level',zero:true,f:v=>'$'+(v/1e12).toFixed(2)+'조',ax:v=>'$'+(v/1e12)+'조',desc:'한 나라 경제의 전체 규모(명목 미 달러). 단위 조는 1조 달러입니다.'},
+{id:'growth',code:'NY.GDP.MKTP.KD.ZG',name:'실질 GDP 성장률',type:'rate',zero:false,f:pct,ax:v=>v+'%',du:'%p',desc:'물가 변동을 뺀 실질 GDP의 전년 대비 증가율입니다.'},
+{id:'pop',code:'SP.POP.TOTL',name:'인구',type:'level',zero:true,f:v=>Math.round(v/1e4).toLocaleString('en-US')+'만 명',ax:v=>(v/1e8)+'억',desc:'연중 추정 총인구입니다.'},
+{id:'old',code:'SP.POP.65UP.TO.ZS',name:'65세 이상 인구 비율',type:'rate',zero:true,f:pct,ax:v=>v+'%',du:'%p',desc:'전체 인구 중 65세 이상이 차지하는 비율. 고령화 속도를 보여 줍니다.'},
+{id:'tfr',code:'SP.DYN.TFRT.IN',name:'합계출산율',type:'rate',zero:true,f:v=>v.toFixed(2)+'명',ax:v=>v,du:'명',desc:'한 여성이 평생 낳을 것으로 예상되는 평균 자녀 수입니다.'},
+{id:'life',code:'SP.DYN.LE00.IN',name:'기대수명',type:'rate',zero:false,f:v=>v.toFixed(1)+'세',ax:v=>v,du:'세',desc:'지금 태어난 아이가 평균적으로 살 것으로 기대되는 햇수입니다.'},
+{id:'cpi',code:'FP.CPI.TOTL.ZG',name:'소비자물가 상승률',type:'rate',zero:false,f:pct,ax:v=>v+'%',du:'%p',desc:'소비자물가지수의 전년 대비 변화율(인플레이션)입니다.'},
+{id:'unemp',code:'SL.UEM.TOTL.ZS',name:'실업률',type:'rate',zero:true,f:pct,ax:v=>v+'%',du:'%p',desc:'경제활동인구 중 실업자 비율(ILO 추정). 일부 연도는 자료가 없습니다.'},
+{id:'exp',code:'NE.EXP.GNFS.ZS',name:'수출 비중 (GDP 대비)',type:'rate',zero:true,f:pct,ax:v=>v+'%',du:'%p',desc:'재화와 서비스 수출액이 GDP에서 차지하는 비율. 대외 의존도를 보여 줍니다.'}
+];
+const $=id=>document.getElementById(id);
+let Y0=Y00,N=50,D={},sel='gdppc',t=0,playing=false,speed=1,lastTs=0;
+const byId=id=>IND.find(i=>i.id===id);
+const hasData=(id)=>D[id]&&(D[id].KR.some(v=>v!=null)&&D[id].JP.some(v=>v!=null));
+function valAt(a,x){const i=Math.floor(x),f=x-i;if(i>=N-1)return a[N-1];const p=a[i],q=a[i+1];if(p==null||q==null)return f<1e-6?p:null;return p+(q-p)*f}
+function pathStr(a,x,X,Y){let d='',pen=false;const i=Math.floor(x);for(let k=0;k<=Math.min(i,N-1);k++){const v=a[k];if(v==null){pen=false;continue}d+=(pen?'L':'M')+X(k).toFixed(1)+' '+Y(v).toFixed(1);pen=true}
+ if(x>i&&i<N-1&&a[i]!=null&&a[i+1]!=null)d+=(pen?'L':'M')+X(x).toFixed(1)+' '+Y(valAt(a,x)).toFixed(1);return d}
+function niceStep(x){const p=Math.pow(10,Math.floor(Math.log10(x))),m=x/p;return (m<=1?1:m<=2?2:m<=2.5?2.5:m<=5?5:10)*p}
+function scaleOf(ind){const v=[...D[ind.id].KR,...D[ind.id].JP].filter(x=>x!=null);if(!v.length)return null;let lo=Math.min(...v),hi=Math.max(...v);if(ind.zero&&lo>0)lo=0;if(hi===lo)hi=lo+1;const st=niceStep((hi-lo)/4);lo=Math.floor(lo/st+1e-9)*st;hi=Math.ceil(hi/st-1e-9)*st;const ticks=[];for(let x=lo;x<=hi+st/2;x+=st)ticks.push(+x.toFixed(6));return{lo,hi,ticks}}
+const EVT=y=>{let e=EV[y];if(!e&&y>2025)return[y+" · 최신 데이터",""];if(!e){for(let q=y-1;q>=Y00;q--)if(EV[q]){e=EV[q];break}}return e};
+let geo=null;
+function draw(){
+ const ind=byId(sel),box=$('chartbox'),svg=$('chart');
+ if(!hasData(sel)){svg.style.display='none';let e=$('emp');if(!e){e=document.createElement('div');e.id='emp';e.className='empty';box.appendChild(e)}e.textContent='이 지표의 데이터를 불러오지 못했습니다. 인터넷 연결을 확인하고 새로고침해 주세요.';return}
+ svg.style.display='block';const e0=$('emp');if(e0)e0.remove();
+ const W=Math.max(300,box.clientWidth),H=W<520?270:360,L=W<520?46:58,R=W<520?10:16,T=14,B=28;
+ const s=scaleOf(ind),X=k=>L+(W-L-R)*k/(N-1),Y=v=>T+(H-T-B)*(1-(v-s.lo)/(s.hi-s.lo));
+ geo={L,R,W};
+ let g='';
+ s.ticks.forEach(v=>{g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)" stroke-width="${v===0?1.6:1}"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end">${ind.ax(v)}</text>`});
+ for(let i=0;i<N;i+=10){if(N-1-i<4)continue;g+=`<text x="${X(i)}" y="${H-8}" text-anchor="middle">${Y0+i}</text>`}
+ g+=`<text x="${X(N-1)}" y="${H-8}" text-anchor="end">${Y0+N-1}</text>`;
+ const k=valAt(D[sel].KR,t),j=valAt(D[sel].JP,t);
+ if(k!=null&&j!=null)g+=`<line x1="${X(t)}" x2="${X(t)}" y1="${Y(k)}" y2="${Y(j)}" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="3 3" opacity=".7"/>`;
+ [['KR','var(--kr)',k],['JP','var(--jp)',j]].forEach(([c,col,v])=>{const d=pathStr(D[sel][c],t,X,Y);g+=`<path d="${d}" fill="none" stroke="${col}" stroke-width="${W<520?2.6:3}" stroke-linecap="round" stroke-linejoin="round"/>`;if(v!=null)g+=`<circle cx="${X(t)}" cy="${Y(v)}" r="5" fill="${col}" stroke="var(--bg)" stroke-width="2"/>`});
+ svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.setAttribute('height',H);svg.innerHTML=g;
 }
-function frame(ts){if(!playing)return;const dt=(ts-last)/1000;last=ts;t+=dt*speed*1.7;
-  if(t>=N-1){t=N-1;playing=false;$('play').textContent='↺ 다시';}
-  render();if(playing)requestAnimationFrame(frame)}
-$('play').onclick=()=>{if(playing){playing=false;$('play').textContent='▶ 재생';return}
-  if(t>=N-1){t=0;shown=-1}playing=true;$('play').textContent='❚❚ 멈춤';last=performance.now();requestAnimationFrame(frame)};
-$('sl').oninput=e=>{playing=false;$('play').textContent='▶ 재생';t=parseFloat(e.target.value);render()};
-document.querySelectorAll('.spd button').forEach(b=>b.onclick=()=>{speed=parseFloat(b.dataset.s);document.querySelectorAll('.spd button').forEach(x=>x.classList.toggle('on',x===b))});
-$('sl').max=N-1;document.getElementById('sub').textContent=Y0+'–'+(Y0+N-1)+' · 명목 GDP 기준, 미 달러 · 출처: 세계은행';render();}
-const srcSet=t=>{document.getElementById('srcname').textContent=t};
-(async()=>{let ok=false;
-try{const c=new AbortController();setTimeout(()=>c.abort(),8000);
-const r=await fetch('https://api.worldbank.org/v2/country/KOR;JPN/indicator/NY.GDP.PCAP.CD?format=json&per_page=500&date=1960:2100',{signal:c.signal});
-const j=await r.json();const m={KOR:{},JPN:{}};
-j[1].forEach(o=>{if(o.value!=null&&m[o.countryiso3code])m[o.countryiso3code][+o.date]=o.value});
-let last=2100;while(last>1960&&!(m.KOR[last]!=null&&m.JPN[last]!=null))last--;
-const y0=last-49,k=[],jp=[];let good=last>=2025;
-for(let y=y0;y<=last&&good;y++){if(m.KOR[y]==null||m.JPN[y]==null)good=false;else{k.push(m.KOR[y]);jp.push(m.JPN[y])}}
-if(good){start(k,jp,y0);srcSet('세계은행 API에서 방금 불러온 최신 값 ('+y0+'–'+last+')');ok=true}
-}catch(e){}
-if(!ok){start(KR0,JP0,Y00);srcSet('내장 데이터 (1976–2025). 인터넷 연결이 없거나 불러오지 못했을 때 사용')}
+function readout(){
+ const ind=byId(sel),yi=Math.min(Math.round(t),N-1),y=Y0+yi;$('yr').textContent=y;
+ if(!hasData(sel)){$('vk').textContent=$('vj').textContent='–';$('rt').innerHTML='';return}
+ const k=valAt(D[sel].KR,t),j=valAt(D[sel].JP,t);
+ $('vk').textContent=k==null?'자료 없음':ind.f(k);$('vj').textContent=j==null?'자료 없음':ind.f(j);
+ let rt='';
+ if(k!=null&&j!=null){if(ind.type==='level')rt=`한국 / 일본 <strong>${Math.round(k/j*100)}%</strong>`;else{const d=k-j,u=ind.du;rt=`한국 − 일본 <strong>${d>=0?'+':'−'}${Math.abs(d).toFixed(u==='명'?2:1)}${u}</strong>`}}
+ $('rt').innerHTML=rt;
+ $('sl').value=t;
+ if(sel==='gdppc'){const e=EVT(y);$('evt').innerHTML=e?(`<b>${e[0]}</b><p>${e[1]||'한국 '+usd(k)+', 일본 '+usd(j)+'입니다.'}</p>`):''}
+}
+function render(){draw();readout()}
+window.__redraw=render;
+function insights(ind){
+ const a=D[ind.id],out=[];if(!hasData(ind.id))return['데이터가 없어 요약할 수 없습니다.'];
+ const cy=[];for(let i=0;i<N;i++)if(a.KR[i]!=null&&a.JP[i]!=null)cy.push(i);
+ if(cy.length){const l=cy[cy.length-1],f=cy[0];
+  out.push(`최근(${Y0+l}년): <span class="kc">한국 ${ind.f(a.KR[l])}</span>, <span class="jc">일본 ${ind.f(a.JP[l])}</span>`);
+  if(ind.type==='level'&&f!==l&&a.KR[f]>0&&a.JP[f]>0)out.push(`${Y0+f}년 대비: <span class="kc">한국 ${(a.KR[l]/a.KR[f]).toFixed(1)}배</span>, <span class="jc">일본 ${(a.JP[l]/a.JP[f]).toFixed(1)}배</span>`);
+  if(ind.type==='rate'){const kk=cy.filter(i=>a.KR[i]>a.JP[i]).length;out.push(`한국이 일본보다 높았던 해: ${kk}/${cy.length}년`)}
+  else{let sus=-1;for(let q=cy.length-1;q>=0;q--){if(a.KR[cy[q]]>a.JP[cy[q]])sus=q;else break}
+   if(sus===0)out.push('기간 내내 한국이 일본보다 큽니다.');else if(sus>0)out.push(`${Y0+cy[sus]}년부터 한국이 일본보다 큰 상태를 유지`);else if(cy.some(i=>a.KR[i]>a.JP[i]))out.push('한국이 일본을 앞선 적은 있지만 최근에는 뒤처져 있습니다.');else out.push('이 기간 한국이 일본을 앞선 해는 없습니다.')}}
+ ['KR','JP'].forEach(c=>{let m=-1;a[c].forEach((v,i)=>{if(v!=null&&(m<0||v>a[c][m]))m=i});if(m>=0)out.push(`${c==='KR'?'한국':'일본'} 최고: ${Y0+m}년 ${ind.f(a[c][m])}`)});
+ return out}
+function spark(ind){const s=scaleOf(ind);if(!s)return '';const W=240,H=46,X=k=>2+(W-4)*k/(N-1),Y=v=>3+(H-6)*(1-(v-s.lo)/(s.hi-s.lo));
+ return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">`+['KR','JP'].map(c=>`<path d="${pathStr(D[ind.id][c],N-1,X,Y)}" fill="none" stroke="var(--${c==='KR'?'kr':'jp'})" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/>`).join('')+'</svg>'}
+function cards(){
+ $('cards').innerHTML=IND.map(ind=>{const ok=hasData(ind.id);let body;
+  if(!ok)body='<div class="na">데이터를 불러오지 못했습니다</div>';
+  else{const a=D[ind.id];const lastOf=c=>{for(let i=N-1;i>=0;i--)if(a[c][i]!=null)return i;return -1};const lk=lastOf('KR'),lj=lastOf('JP');
+   body=`<div class="vals"><div><span class="dot" style="background:var(--kr)"></span> <span class="vv">${lk<0?'–':ind.f(a.KR[lk])}</span></div><div><span class="dot" style="background:var(--jp)"></span> <span class="vv">${lj<0?'–':ind.f(a.JP[lj])}</span></div></div>`+spark(ind)}
+  const yrs=ok?(()=>{const a=D[ind.id];let m=-1;for(let i=N-1;i>=0;i--)if(a.KR[i]!=null||a.JP[i]!=null){m=i;break}return m<0?'':Y0+m+'년'})():'';
+  return `<button class="card${ind.id===sel?' on':''}" data-id="${ind.id}" type="button"><div class="t"><span>${ind.name}</span><span>${yrs}</span></div>${body}</button>`}).join('');
+ document.querySelectorAll('.card').forEach(c=>c.onclick=()=>{select(c.dataset.id);$('main').scrollIntoView({behavior:'smooth',block:'start'})})}
+function select(id){sel=id;playing=false;$('play').textContent='▶ 재생';const ind=byId(id);t=N-1;if(hasData(id)){for(let i=N-1;i>=0;i--)if(D[id].KR[i]!=null&&D[id].JP[i]!=null){t=i;break}}$('mt').textContent=ind.name;$('md').textContent=ind.desc;
+ $('ins').innerHTML=insights(ind).map(x=>`<li>${x}</li>`).join('');$('evtp').style.display=id==='gdppc'?'block':'none';$('two').style.gridTemplateColumns=id==='gdppc'?'':'1fr';
+ document.querySelectorAll('.card').forEach(c=>c.classList.toggle('on',c.dataset.id===id));render()}
+function frame(ts){if(!playing)return;const dt=(ts-lastTs)/1000;lastTs=ts;t+=dt*speed*1.7;if(t>=N-1){t=N-1;playing=false;$('play').textContent='↺ 다시'}render();if(playing)requestAnimationFrame(frame)}
+function wire(){
+ $('play').onclick=()=>{if(playing){playing=false;$('play').textContent='▶ 재생';return}if(t>=N-1)t=0;playing=true;$('play').textContent='❚❚ 멈춤';lastTs=performance.now();requestAnimationFrame(frame)};
+ $('sl').max=N-1;$('sl').oninput=e=>{playing=false;$('play').textContent='▶ 재생';t=parseFloat(e.target.value);render()};
+ document.querySelectorAll('.spd button[data-s]').forEach(b=>b.onclick=()=>{speed=parseFloat(b.dataset.s);document.querySelectorAll('.spd button[data-s]').forEach(x=>x.classList.toggle('on',x===b))});
+ const svg=$('chart');const scrub=ev=>{if(!geo)return;const rc=svg.getBoundingClientRect(),x=(ev.clientX-rc.left)*(geo.W/rc.width);t=Math.max(0,Math.min(N-1,Math.round((x-geo.L)/(geo.W-geo.L-geo.R)*(N-1))));playing=false;$('play').textContent='▶ 재생';render()};
+ let down=false;svg.addEventListener('pointerdown',e=>{down=true;scrub(e)});svg.addEventListener('pointermove',e=>{if(down||e.pointerType==='mouse')scrub(e)});window.addEventListener('pointerup',()=>down=false);
+ let rz;window.addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(render,120)})}
+async function one(code,c){const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),12000);
+ try{const r=await fetch(`https://api.worldbank.org/v2/country/${c}/indicator/${code}?format=json&per_page=200&date=1976:2100`,{signal:ctl.signal});if(!r.ok)throw new Error('HTTP '+r.status);
+  const j=await r.json();if(!Array.isArray(j)||!j[1]){const msg=j&&j[0]&&j[0].message&&j[0].message[0]&&j[0].message[0].value;if(msg)throw new Error(msg);return {}}
+  const o={};j[1].forEach(x=>{if(x.value!=null)o[+x.date]=x.value});return o}finally{clearTimeout(to)}}
+async function load(code){try{const [k,j]=await Promise.all([one(code,'KOR'),one(code,'JPN')]);return{m:{KOR:k,JPN:j}}}catch(e){return{err:String((e&&e.message)||e)}}}
+(async()=>{
+ const res=await Promise.all(IND.map(i=>load(i.code)));
+ let g=res[0].m,last=null;
+ if(g){for(let y=2100;y>=1976;y--)if(g.KOR[y]!=null&&g.JPN[y]!=null){last=y;break}}
+ let usedFallback=false;
+ if(!last||last<2025){g={KOR:{},JPN:{}};KR0.forEach((v,i)=>{g.KOR[Y00+i]=v;g.JPN[Y00+i]=JP0[i]});last=2025;res[0]={m:g};usedFallback=true}
+ N=50;Y0=last-49;
+ IND.forEach((ind,i)=>{const m=res[i].m;D[ind.id]={KR:[],JP:[]};for(let y=Y0;y<=last;y++){D[ind.id].KR.push(m&&m.KOR[y]!=null?m.KOR[y]:null);D[ind.id].JP.push(m&&m.JPN[y]!=null?m.JPN[y]:null)}});
+ const okN=IND.filter((ind,i)=>res[i].m&&!(usedFallback&&i===0)).length;const errs=[...new Set(res.map(r=>r.err).filter(Boolean))];const why=errs.length?' · 원인: '+errs[0]:'';
+ const st=$('status');
+ if(okN===0){st.className='status bad';st.textContent='세계은행 서버에 연결하지 못해 내장 데이터(1인당 GDP, '+Y0+'–'+last+')만 표시합니다. 인터넷 연결을 확인하고 새로고침해 주세요.'+why}
+ else{st.className='status';st.textContent=`세계은행 API에서 방금 불러온 최신 값 · ${Y0}–${last}년 · 지표 ${okN}/${IND.length}개 불러옴`+(okN<IND.length?' (일부는 불러오지 못함)'+why:'')}
+ $('sub').textContent=`지난 50년(${Y0}–${last}) · 출처: 세계은행`;
+ t=N-1;wire();cards();select('gdppc');
 })();
 </script>
 </body>
