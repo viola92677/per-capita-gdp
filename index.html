@@ -234,7 +234,7 @@ function status(){const tot=IND.length,ids=IND.map(i=>i.id);const live=ids.filte
  else if(fail.length===0){st.className='status';st.textContent=`세계은행 API에서 방금 불러온 최신 값 · ${Y0}–${Y0+N-1}년 · 지표 ${live}/${tot}개 불러옴`}
  else{st.className='status bad';st.textContent=`지표 ${live}/${tot}개를 새로 불러왔고 ${fail.length}개는 실패했습니다`+(cached?` (그중 ${cached}개는 이전에 저장해 둔 값 표시)`:'')+(STATE.gdppc==='fail'?' · 1인당 GDP는 내장 데이터 사용':'')+why+' · 새로고침하면 다시 시도합니다'}}
 async function one(code,c){let lastErr;for(let a=0;a<3;a++){const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),30000);
- try{const r=await fetch(`https://api.worldbank.org/v2/country/${c}/indicator/${code}?format=json&per_page=60&date=1976:2100`,{signal:ctl.signal});if(!r.ok)throw new Error('HTTP '+r.status);
+ try{const r=await fetch(`https://api.worldbank.org/v2/country/${c}/indicator/${code}?format=json&per_page=100`,{signal:ctl.signal});if(!r.ok)throw new Error('HTTP '+r.status);
   const j=await r.json();if(!Array.isArray(j)||!j[1]){const msg=j&&j[0]&&j[0].message&&j[0].message[0]&&j[0].message[0].value;if(msg)throw new Error(msg);return {}}
   const o={};j[1].forEach(x=>{if(x.value!=null)o[+x.date]=x.value});return o}
  catch(e){lastErr=(e&&e.name==='AbortError')?'응답 시간 초과(30초)':String((e&&e.message)||e)}finally{clearTimeout(to)}
@@ -251,7 +251,7 @@ async function pool(items,n,fn){let i=0;await Promise.all(Array.from({length:n},
  try{const c=JSON.parse(localStorage.getItem('wbc1')||'{}');Object.keys(c).forEach(id=>{if(c[id]&&c[id].KOR&&c[id].JPN){RAW[id]=c[id];CACHED[id]=true}})}catch(e){}
  IND.forEach(i=>STATE[i.id]='wait');
  rebuild();t=N-1;wire();cards();select('gdppc');status();
- await pool(IND,3,fetchInd);
+ await pool(IND,2,fetchInd);
 })();
 </script>
 </body>
