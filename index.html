@@ -162,7 +162,7 @@ const EVT=y=>{let e=EV[y];if(!e&&y>2025)return[y+" · 최신 데이터",""];if(!
 let geo=null;
 function draw(){
  const ind=byId(sel),box=$('chartbox'),svg=$('chart');
- if(!hasData(sel)){svg.style.display='none';let e=$('emp');if(!e){e=document.createElement('div');e.id='emp';e.className='empty';box.appendChild(e)}e.textContent='이 지표의 데이터를 불러오지 못했습니다. 인터넷 연결을 확인하고 새로고침해 주세요.';return}
+ if(!hasData(sel)){svg.style.display='none';let e=$('emp');if(!e){e=document.createElement('div');e.id='emp';e.className='empty';box.appendChild(e)}e.textContent=STATE[sel]==='fail'?'이 지표의 데이터를 불러오지 못했습니다. 새로고침해 주세요.':'이 지표를 불러오는 중입니다…';return}
  svg.style.display='block';const e0=$('emp');if(e0)e0.remove();
  const W=Math.max(300,box.clientWidth),H=W<520?270:360,L=W<520?46:58,R=W<520?10:16,T=14,B=28;
  const s=scaleOf(ind),X=k=>L+(W-L-R)*k/(N-1),Y=v=>T+(H-T-B)*(1-(v-s.lo)/(s.hi-s.lo));
@@ -204,7 +204,7 @@ function spark(ind){const s=scaleOf(ind);if(!s)return '';const W=240,H=46,X=k=>2
  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">`+['KR','JP'].map(c=>`<path d="${pathStr(D[ind.id][c],N-1,X,Y)}" fill="none" stroke="var(--${c==='KR'?'kr':'jp'})" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/>`).join('')+'</svg>'}
 function cards(){
  $('cards').innerHTML=IND.map(ind=>{const ok=hasData(ind.id);let body;
-  if(!ok)body='<div class="na">데이터를 불러오지 못했습니다</div>';
+  if(!ok)body='<div class="na">'+(STATE[ind.id]==='fail'?'데이터를 불러오지 못했습니다':'불러오는 중…')+'</div>';
   else{const a=D[ind.id];const lastOf=c=>{for(let i=N-1;i>=0;i--)if(a[c][i]!=null)return i;return -1};const lk=lastOf('KR'),lj=lastOf('JP');
    body=`<div class="vals"><div><span class="dot" style="background:var(--kr)"></span> <span class="vv">${lk<0?'–':ind.f(a.KR[lk])}</span></div><div><span class="dot" style="background:var(--jp)"></span> <span class="vv">${lj<0?'–':ind.f(a.JP[lj])}</span></div></div>`+spark(ind)}
   const yrs=ok?(()=>{const a=D[ind.id];let m=-1;for(let i=N-1;i>=0;i--)if(a.KR[i]!=null||a.JP[i]!=null){m=i;break}return m<0?'':Y0+m+'년'})():'';
@@ -221,25 +221,37 @@ function wire(){
  const svg=$('chart');const scrub=ev=>{if(!geo)return;const rc=svg.getBoundingClientRect(),x=(ev.clientX-rc.left)*(geo.W/rc.width);t=Math.max(0,Math.min(N-1,Math.round((x-geo.L)/(geo.W-geo.L-geo.R)*(N-1))));playing=false;$('play').textContent='▶ 재생';render()};
  let down=false;svg.addEventListener('pointerdown',e=>{down=true;scrub(e)});svg.addEventListener('pointermove',e=>{if(down||e.pointerType==='mouse')scrub(e)});window.addEventListener('pointerup',()=>down=false);
  let rz;window.addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(render,120)})}
-async function one(code,c){const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),12000);
- try{const r=await fetch(`https://api.worldbank.org/v2/country/${c}/indicator/${code}?format=json&per_page=200&date=1976:2100`,{signal:ctl.signal});if(!r.ok)throw new Error('HTTP '+r.status);
+let RAW={},STATE={},ERR={},CACHED={};
+const fallbackRaw=()=>{const g={KOR:{},JPN:{}};KR0.forEach((v,i)=>{g.KOR[Y00+i]=v;g.JPN[Y00+i]=JP0[i]});return g};
+function rebuild(){
+ let last=2025;const g=RAW.gdppc;if(g){for(let y=2100;y>=2025;y--)if(g.KOR[y]!=null&&g.JPN[y]!=null){last=y;break}}
+ const old=Y0;Y0=last-49;N=50;
+ IND.forEach(ind=>{const m=RAW[ind.id];D[ind.id]={KR:[],JP:[]};for(let y=Y0;y<=last;y++){D[ind.id].KR.push(m&&m.KOR[y]!=null?m.KOR[y]:null);D[ind.id].JP.push(m&&m.JPN[y]!=null?m.JPN[y]:null)}});
+ $('sl').max=N-1;$('sub').textContent=`지난 50년(${Y0}–${last}) · 출처: 세계은행`;return old!==Y0}
+function status(){const tot=IND.length,ids=IND.map(i=>i.id);const live=ids.filter(i=>STATE[i]==='live').length,wait=ids.filter(i=>STATE[i]==='wait').length,fail=ids.filter(i=>STATE[i]==='fail');const st=$('status');
+ const why=fail.length?' · 원인: '+(ERR[fail[0]]||'알 수 없음'):'';const cached=fail.filter(i=>CACHED[i]).length;
+ if(wait>0){st.className='status';st.textContent=`세계은행 API에서 불러오는 중… ${live}/${tot}개 완료 (서버가 느리면 최대 1분 걸릴 수 있습니다)`}
+ else if(fail.length===0){st.className='status';st.textContent=`세계은행 API에서 방금 불러온 최신 값 · ${Y0}–${Y0+N-1}년 · 지표 ${live}/${tot}개 불러옴`}
+ else{st.className='status bad';st.textContent=`지표 ${live}/${tot}개를 새로 불러왔고 ${fail.length}개는 실패했습니다`+(cached?` (그중 ${cached}개는 이전에 저장해 둔 값 표시)`:'')+(STATE.gdppc==='fail'?' · 1인당 GDP는 내장 데이터 사용':'')+why+' · 새로고침하면 다시 시도합니다'}}
+async function one(code,c){let lastErr;for(let a=0;a<3;a++){const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),30000);
+ try{const r=await fetch(`https://api.worldbank.org/v2/country/${c}/indicator/${code}?format=json&per_page=60&date=1976:2100`,{signal:ctl.signal});if(!r.ok)throw new Error('HTTP '+r.status);
   const j=await r.json();if(!Array.isArray(j)||!j[1]){const msg=j&&j[0]&&j[0].message&&j[0].message[0]&&j[0].message[0].value;if(msg)throw new Error(msg);return {}}
-  const o={};j[1].forEach(x=>{if(x.value!=null)o[+x.date]=x.value});return o}finally{clearTimeout(to)}}
-async function load(code){try{const [k,j]=await Promise.all([one(code,'KOR'),one(code,'JPN')]);return{m:{KOR:k,JPN:j}}}catch(e){return{err:String((e&&e.message)||e)}}}
+  const o={};j[1].forEach(x=>{if(x.value!=null)o[+x.date]=x.value});return o}
+ catch(e){lastErr=(e&&e.name==='AbortError')?'응답 시간 초과(30초)':String((e&&e.message)||e)}finally{clearTimeout(to)}
+ await new Promise(r=>setTimeout(r,1200*(a+1)))}
+ throw new Error(lastErr)}
+function saveCache(){try{const o={};IND.forEach(i=>{if(STATE[i.id]==='live')o[i.id]=RAW[i.id]});const old=JSON.parse(localStorage.getItem('wbc1')||'{}');localStorage.setItem('wbc1',JSON.stringify(Object.assign(old,o)))}catch(e){}}
+async function fetchInd(ind){
+ try{const [k,j]=await Promise.all([one(ind.code,'KOR'),one(ind.code,'JPN')]);RAW[ind.id]={KOR:k,JPN:j};STATE[ind.id]='live';CACHED[ind.id]=false}
+ catch(e){STATE[ind.id]='fail';ERR[ind.id]=String(e.message||e)}
+ const moved=rebuild();status();cards();if(!playing&&(moved||ind.id===sel))select(sel);if(STATE[ind.id]==='live')saveCache()}
+async function pool(items,n,fn){let i=0;await Promise.all(Array.from({length:n},async()=>{while(i<items.length)await fn(items[i++])}))}
 (async()=>{
- const res=await Promise.all(IND.map(i=>load(i.code)));
- let g=res[0].m,last=null;
- if(g){for(let y=2100;y>=1976;y--)if(g.KOR[y]!=null&&g.JPN[y]!=null){last=y;break}}
- let usedFallback=false;
- if(!last||last<2025){g={KOR:{},JPN:{}};KR0.forEach((v,i)=>{g.KOR[Y00+i]=v;g.JPN[Y00+i]=JP0[i]});last=2025;res[0]={m:g};usedFallback=true}
- N=50;Y0=last-49;
- IND.forEach((ind,i)=>{const m=res[i].m;D[ind.id]={KR:[],JP:[]};for(let y=Y0;y<=last;y++){D[ind.id].KR.push(m&&m.KOR[y]!=null?m.KOR[y]:null);D[ind.id].JP.push(m&&m.JPN[y]!=null?m.JPN[y]:null)}});
- const okN=IND.filter((ind,i)=>res[i].m&&!(usedFallback&&i===0)).length;const errs=[...new Set(res.map(r=>r.err).filter(Boolean))];const why=errs.length?' · 원인: '+errs[0]:'';
- const st=$('status');
- if(okN===0){st.className='status bad';st.textContent='세계은행 서버에 연결하지 못해 내장 데이터(1인당 GDP, '+Y0+'–'+last+')만 표시합니다. 인터넷 연결을 확인하고 새로고침해 주세요.'+why}
- else{st.className='status';st.textContent=`세계은행 API에서 방금 불러온 최신 값 · ${Y0}–${last}년 · 지표 ${okN}/${IND.length}개 불러옴`+(okN<IND.length?' (일부는 불러오지 못함)'+why:'')}
- $('sub').textContent=`지난 50년(${Y0}–${last}) · 출처: 세계은행`;
- t=N-1;wire();cards();select('gdppc');
+ RAW.gdppc=fallbackRaw();
+ try{const c=JSON.parse(localStorage.getItem('wbc1')||'{}');Object.keys(c).forEach(id=>{if(c[id]&&c[id].KOR&&c[id].JPN){RAW[id]=c[id];CACHED[id]=true}})}catch(e){}
+ IND.forEach(i=>STATE[i.id]='wait');
+ rebuild();t=N-1;wire();cards();select('gdppc');status();
+ await pool(IND,3,fetchInd);
 })();
 </script>
 </body>
